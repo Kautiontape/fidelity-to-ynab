@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fidelity &rarr; YNAB</title>
+  <link rel="icon" type="image/x-icon" href="https://kautiontape.com/favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+    :root {
+      --yellow: #FFD000;
+      --yellow-dim: #FFD00018;
+      --yellow-mid: #FFD00040;
+      --bg: #0C0C0E;
+      --bg-card: #141417;
+      --bg-card-hover: #1A1A1F;
+      --border: #2A2A30;
+      --border-hover: #3A3A42;
+      --text: #E8E8EC;
+      --text-dim: #8888A0;
+      --red: #ef4444;
+      --green: #22c55e;
+      --mono: 'JetBrains Mono', monospace;
+      --sans: 'DM Sans', sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      opacity: 0.03;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      background-size: 256px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .page {
+      position: relative;
+      z-index: 1;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 3rem 1.5rem 4rem;
+    }
+
+    header {
+      margin-bottom: 2.5rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .brand-stripe {
+      width: 4px;
+      height: 2.25rem;
+      background: repeating-linear-gradient(
+        -45deg,
+        var(--yellow),
+        var(--yellow) 3px,
+        var(--bg) 3px,
+        var(--bg) 6px
+      );
+      border-radius: 2px;
+    }
+
+    .brand-link {
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .brand h1 {
+      font-family: var(--mono);
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .brand h1 span {
+      color: var(--yellow);
+    }
+
+    .tagline {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      letter-spacing: 0.04em;
+      padding-left: 1.25rem;
+    }
+
+    .title {
+      margin-top: 2rem;
+      padding-left: 1.25rem;
+    }
+
+    .title h2 {
+      font-family: var(--mono);
+      font-size: 1.6rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      margin-bottom: 0.4rem;
+    }
+
+    .title h2 .arrow {
+      color: var(--yellow);
+      margin: 0 0.35rem;
+    }
+
+    .title p {
+      font-size: 0.9rem;
+      color: var(--text-dim);
+      line-height: 1.5;
+      max-width: 50ch;
+    }
+
+    /* drop zone */
+    .drop {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      margin-top: 2rem;
+      background: var(--bg-card);
+      border: 2px dashed var(--border);
+      border-radius: 14px;
+      padding: 3.5rem 2rem;
+      text-align: center;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s, transform 0.15s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .drop:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--border-hover);
+    }
+
+    .drop.dragging {
+      background: var(--yellow-dim);
+      border-color: var(--yellow);
+      transform: scale(1.01);
+    }
+
+    .drop-icon {
+      font-size: 2.4rem;
+      line-height: 1;
+      margin-bottom: 1rem;
+      display: inline-block;
+    }
+
+    .drop-title {
+      font-family: var(--mono);
+      font-size: 1rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      margin-bottom: 0.4rem;
+    }
+
+    .drop-sub {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      letter-spacing: 0.04em;
+    }
+
+    .browse {
+      color: var(--yellow);
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+    }
+
+    /* result */
+    .result {
+      margin-top: 1.5rem;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      display: none;
+    }
+
+    .result.show { display: block; animation: fadeIn 0.25s ease; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .result-head {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      margin-bottom: 1rem;
+    }
+
+    .result-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+    }
+
+    .result-title {
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .result-name {
+      color: var(--text-dim);
+      font-weight: 400;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+
+    .stat {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem 0.85rem;
+    }
+
+    .stat-value {
+      font-family: var(--mono);
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--yellow);
+      line-height: 1.1;
+      margin-bottom: 0.15rem;
+    }
+
+    .stat-label {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      color: var(--text-dim);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .actions {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 0.65rem 1rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+
+    .btn:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--border-hover);
+    }
+
+    .btn-primary {
+      background: var(--yellow);
+      border-color: var(--yellow);
+      color: var(--bg);
+    }
+
+    .btn-primary:hover {
+      background: #FFDB3D;
+      border-color: #FFDB3D;
+      color: var(--bg);
+    }
+
+    /* error */
+    .error {
+      margin-top: 1rem;
+      background: #2A1418;
+      border: 1px solid #5a2228;
+      color: #FFB4B4;
+      border-radius: 10px;
+      padding: 0.9rem 1rem;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      display: none;
+    }
+
+    .error.show { display: block; }
+
+    /* removed list */
+    details {
+      margin-top: 1rem;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+    }
+
+    details summary {
+      color: var(--text-dim);
+      cursor: pointer;
+      padding: 0.4rem 0;
+      letter-spacing: 0.04em;
+    }
+
+    details summary:hover {
+      color: var(--text);
+    }
+
+    .removed-list {
+      margin-top: 0.5rem;
+      max-height: 220px;
+      overflow-y: auto;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.6rem 0.75rem;
+    }
+
+    .removed-item {
+      display: grid;
+      grid-template-columns: 90px 70px 1fr;
+      gap: 0.6rem;
+      padding: 0.25rem 0;
+      color: var(--text-dim);
+      border-bottom: 1px dotted var(--border);
+      font-size: 0.7rem;
+    }
+
+    .removed-item:last-child { border-bottom: none; }
+
+    .removed-amount { color: var(--yellow); }
+
+    /* about / collapsible */
+    .about {
+      margin-top: 2rem;
+      border-top: 1px solid var(--border);
+      padding-top: 1rem;
+    }
+
+    .about > summary {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      cursor: pointer;
+      list-style: none;
+      padding: 0.25rem 0;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .about > summary::-webkit-details-marker { display: none; }
+
+    .about > summary::before {
+      content: '+';
+      color: var(--yellow);
+      font-size: 0.9rem;
+      width: 0.8rem;
+      display: inline-block;
+      transition: transform 0.15s;
+    }
+
+    .about[open] > summary::before { content: '−'; }
+
+    .about > summary:hover { color: var(--text); }
+
+    .about-body {
+      padding: 0.75rem 0 0 1.3rem;
+      font-size: 0.85rem;
+      line-height: 1.6;
+      color: var(--text-dim);
+      font-family: var(--sans);
+      max-width: 60ch;
+    }
+
+    .about-body p + p { margin-top: 0.75rem; }
+
+    .about-foot {
+      font-family: var(--mono);
+      font-size: 0.75rem !important;
+    }
+
+    .about-body a {
+      color: var(--yellow);
+      text-decoration: none;
+    }
+
+    .about-body a:hover { text-decoration: underline; }
+
+    footer {
+      margin-top: 3rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    footer p {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--text-dim);
+    }
+
+    footer a {
+      color: var(--text-dim);
+      text-decoration: none;
+    }
+
+    footer a:hover { color: var(--yellow); }
+
+    @media (max-width: 580px) {
+      .page { padding: 2rem 1rem 3rem; }
+      .brand h1 { font-size: 1.25rem; }
+      .title h2 { font-size: 1.3rem; }
+      .drop { padding: 2.5rem 1rem; }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .removed-item { grid-template-columns: 80px 60px 1fr; font-size: 0.65rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <a href="https://kautiontape.com" class="brand-link">
+        <div class="brand-stripe"></div>
+        <div>
+          <div class="brand">
+            <h1><span>kaution</span>tape</h1>
+          </div>
+          <p class="tagline">self-hosted tools &amp; services</p>
+        </div>
+      </a>
+      <div class="title">
+        <h2>fidelity <span class="arrow">&rarr;</span> ynab</h2>
+      </div>
+    </header>
+
+    <label class="drop" id="drop" for="file">
+      <span class="drop-icon">&#128190;</span>
+      <div class="drop-title">drop your Fidelity CSV here</div>
+      <div class="drop-sub">or <span class="browse">click to browse</span></div>
+      <input type="file" id="file" accept=".csv,text/csv" hidden>
+    </label>
+
+    <div class="error" id="error"></div>
+
+    <div class="result" id="result">
+      <div class="result-head">
+        <div class="result-dot"></div>
+        <div class="result-title">converted <span class="result-name" id="fname"></span></div>
+      </div>
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-value" id="kept">0</div>
+          <div class="stat-label">kept</div>
+        </div>
+        <div class="stat">
+          <div class="stat-value" id="removed">0</div>
+          <div class="stat-label">wash pairs</div>
+        </div>
+        <div class="stat">
+          <div class="stat-value" id="internal">0</div>
+          <div class="stat-label">auto-buys</div>
+        </div>
+        <div class="stat">
+          <div class="stat-value" id="total">0</div>
+          <div class="stat-label">total rows</div>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn btn-primary" id="dl">download CSV</button>
+        <button class="btn" id="reset">drop another</button>
+      </div>
+      <details id="removedDetails" hidden>
+        <summary>show removed wash trades</summary>
+        <div class="removed-list" id="removedList"></div>
+      </details>
+    </div>
+
+    <details class="about">
+      <summary>what is this?</summary>
+      <div class="about-body">
+        <p>If you use YNAB to budget and you've ever tried importing Fidelity's transaction history, you already know it doesn't just work. Fidelity hands you a CSV YNAB won't accept, and every dividend lands in your account twice: once as cash coming in, then again as a same-amount reinvestment going right back out. Drop the file here and you'll get back a version YNAB will take, with the duplicate dividend pairs already paired off and removed. The conversion runs in your browser, so the file stays on your computer.</p>
+        <p class="about-foot">YNAB's CSV format is documented <a href="https://support.ynab.com/en_us/formatting-a-csv-file-an-overview-BJvczkuRq" target="_blank" rel="noopener">here</a>.</p>
+      </div>
+    </details>
+
+    <footer>
+      <p>kautiontape</p>
+      <p><a href="https://github.com/kautiontape/fidelity-to-ynab" target="_blank" rel="noopener">github</a></p>
+    </footer>
+  </div>
+
+  <script>
+    'use strict';
+
+    // ---------- CSV parsing ----------
+
+    function parseCSV(text) {
+      const rows = [];
+      let row = [];
+      let field = '';
+      let inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (inQuotes) {
+          if (c === '"') {
+            if (text[i + 1] === '"') { field += '"'; i++; }
+            else { inQuotes = false; }
+          } else {
+            field += c;
+          }
+        } else {
+          if (c === '"') { inQuotes = true; }
+          else if (c === ',') { row.push(field); field = ''; }
+          else if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; }
+          else if (c === '\r') { /* skip */ }
+          else { field += c; }
+        }
+      }
+      if (field.length > 0 || row.length > 0) { row.push(field); rows.push(row); }
+      return rows;
+    }
+
+    function escapeCSV(value) {
+      if (value == null) return '';
+      const s = String(value);
+      if (s.includes(',') || s.includes('"') || s.includes('\n')) {
+        return '"' + s.replace(/"/g, '""') + '"';
+      }
+      return s;
+    }
+
+    function writeCSV(rows) {
+      return rows.map(r => r.map(escapeCSV).join(',')).join('\r\n') + '\r\n';
+    }
+
+    // ---------- Fidelity-specific parsing ----------
+
+    function findHeaderIndex(rows) {
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i].map(c => (c || '').trim().toLowerCase());
+        if (r.includes('run date') && r.some(c => c.startsWith('amount'))) {
+          return i;
+        }
+      }
+      return -1;
+    }
+
+    function columnMap(header) {
+      const map = {};
+      header.forEach((raw, i) => {
+        const c = (raw || '').trim().toLowerCase();
+        if (c === 'run date') map.date = i;
+        else if (c === 'action') map.action = i;
+        else if (c === 'symbol') map.symbol = i;
+        else if (c.startsWith('amount')) map.amount = i;
+        else if (c === 'description' || c === 'security description') map.desc = i;
+      });
+      return map;
+    }
+
+    function cleanPayee(action) {
+      let s = (action || '').trim();
+      s = s.replace(/\s*\(Cash\)\s*$/i, '');
+      // common Fidelity noise
+      s = s.replace(/OUTSTAND AUTH \d{1,2}\/\d{1,2}\s*/i, '');
+      s = s.replace(/\s*AUTHID:\d+\s*/gi, ' ');
+      s = s.replace(/\s+as of \d{1,2}\/\d{1,2}\/\d{2,4}\s*/i, ' ');
+      // trailing date+id blobs like "MD051226" or "404321483807333"
+      s = s.replace(/\s+\d{6,}[A-Z0-9]*\s*$/i, '');
+      s = s.replace(/\s+/g, ' ').trim();
+      return s;
+    }
+
+    function normalizeAmount(raw) {
+      if (raw == null) return NaN;
+      const s = String(raw).trim().replace(/[$,]/g, '');
+      if (s === '' || s === '-') return NaN;
+      const n = parseFloat(s);
+      return isNaN(n) ? NaN : n;
+    }
+
+    function normalizeDate(raw) {
+      // pass through MM/DD/YYYY; trim leading/trailing whitespace
+      return (raw || '').trim();
+    }
+
+    // Pair DIVIDEND RECEIVED with REINVESTMENT (same date+symbol+abs amount, opposite signs)
+    function removeWashPairs(records) {
+      const byKey = new Map();
+      for (let i = 0; i < records.length; i++) {
+        const r = records[i];
+        if (!r.symbol || isNaN(r.amount)) continue;
+        const actionU = r.action.toUpperCase();
+        const isDiv = actionU.includes('DIVIDEND RECEIVED') && r.amount > 0;
+        const isRei = actionU.includes('REINVESTMENT') && r.amount < 0;
+        if (!isDiv && !isRei) continue;
+        const key = r.date + '|' + r.symbol + '|' + Math.abs(r.amount).toFixed(2);
+        if (!byKey.has(key)) byKey.set(key, { divs: [], reis: [] });
+        const bucket = byKey.get(key);
+        if (isDiv) bucket.divs.push(i); else bucket.reis.push(i);
+      }
+      const removed = new Set();
+      const pairs = [];
+      for (const bucket of byKey.values()) {
+        const n = Math.min(bucket.divs.length, bucket.reis.length);
+        for (let k = 0; k < n; k++) {
+          const di = bucket.divs[k], ri = bucket.reis[k];
+          removed.add(di); removed.add(ri);
+          pairs.push({ div: records[di], rei: records[ri] });
+        }
+      }
+      const kept = records.filter((_, i) => !removed.has(i));
+      return { kept, pairs };
+    }
+
+    function isInternalTrade(action) {
+      // Periodic auto-investments: cash leaves Fidelity's cash bucket and lands
+      // in fund shares inside the same account, so the account's total value
+      // doesn't move. Same noise as a dividend/reinvestment pair.
+      return /YOU BOUGHT PERIODIC INVESTMENT/i.test(action);
+    }
+
+    function convert(text) {
+      const rows = parseCSV(text);
+      const hi = findHeaderIndex(rows);
+      if (hi < 0) throw new Error("Couldn't find a Fidelity header row. Is this a Fidelity transaction history CSV?");
+      const header = rows[hi];
+      const cols = columnMap(header);
+      if (cols.date == null || cols.action == null || cols.amount == null) {
+        throw new Error('Missing required columns (Run Date, Action, Amount).');
+      }
+
+      const records = [];
+      const internalTrades = [];
+      for (let i = hi + 1; i < rows.length; i++) {
+        const r = rows[i];
+        if (!r || r.length < 3) continue;
+        const date = normalizeDate(r[cols.date]);
+        const action = (r[cols.action] || '').trim();
+        const amount = normalizeAmount(r[cols.amount]);
+        const symbol = cols.symbol != null ? (r[cols.symbol] || '').trim() : '';
+        if (!date || !action) continue;
+        if (isNaN(amount)) continue;
+        if (!/^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(date)) continue;
+        if (isInternalTrade(action)) {
+          internalTrades.push({ date, action, symbol, amount });
+          continue;
+        }
+        records.push({ date, action, symbol, amount });
+      }
+
+      const { kept, pairs } = removeWashPairs(records);
+
+      const out = [['Date', 'Payee', 'Memo', 'Amount']];
+      for (const r of kept) {
+        const memo = cleanPayee(r.action);
+        out.push([r.date, '', memo, r.amount.toFixed(2)]);
+      }
+
+      return {
+        csv: writeCSV(out),
+        totalRows: records.length + internalTrades.length,
+        keptRows: kept.length,
+        removedPairs: pairs.length,
+        internalTrades: internalTrades.length,
+        pairs,
+      };
+    }
+
+    // ---------- UI ----------
+
+    const drop = document.getElementById('drop');
+    const fileInput = document.getElementById('file');
+    const errorEl = document.getElementById('error');
+    const resultEl = document.getElementById('result');
+    const fnameEl = document.getElementById('fname');
+    const keptEl = document.getElementById('kept');
+    const removedEl = document.getElementById('removed');
+    const internalEl = document.getElementById('internal');
+    const totalEl = document.getElementById('total');
+    const dlBtn = document.getElementById('dl');
+    const resetBtn = document.getElementById('reset');
+    const removedDetails = document.getElementById('removedDetails');
+    const removedList = document.getElementById('removedList');
+
+    let lastCSV = null;
+    let lastName = null;
+
+    function showError(msg) {
+      errorEl.textContent = msg;
+      errorEl.classList.add('show');
+      resultEl.classList.remove('show');
+    }
+
+    function clearError() {
+      errorEl.textContent = '';
+      errorEl.classList.remove('show');
+    }
+
+    function ynabFilename(original) {
+      const base = (original || 'fidelity').replace(/\.[^.]+$/, '').replace(/[^\w.-]+/g, '_');
+      return base + '_ynab.csv';
+    }
+
+    function triggerDownload(csv, filename) {
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    function renderRemovedPairs(pairs) {
+      if (!pairs.length) { removedDetails.hidden = true; return; }
+      removedDetails.hidden = false;
+      const html = pairs.map(p =>
+        `<div class="removed-item"><span>${escapeHtml(p.div.date)}</span>` +
+        `<span>${escapeHtml(p.div.symbol)}</span>` +
+        `<span class="removed-amount">$${Math.abs(p.div.amount).toFixed(2)}</span></div>`
+      ).join('');
+      removedList.innerHTML = html;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({
+        '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+      })[c]);
+    }
+
+    async function handleFile(file) {
+      clearError();
+      if (!file) return;
+      if (!/\.csv$/i.test(file.name) && file.type && !file.type.includes('csv') && !file.type.includes('text')) {
+        showError('Please drop a .csv file.');
+        return;
+      }
+      try {
+        const text = await file.text();
+        const result = convert(text);
+        if (!result.keptRows && !result.removedPairs) {
+          showError('No transactions found in that file.');
+          return;
+        }
+        lastCSV = result.csv;
+        lastName = ynabFilename(file.name);
+        fnameEl.textContent = file.name;
+        keptEl.textContent = result.keptRows;
+        removedEl.textContent = result.removedPairs;
+        internalEl.textContent = result.internalTrades;
+        totalEl.textContent = result.totalRows;
+        renderRemovedPairs(result.pairs);
+        resultEl.classList.add('show');
+        // auto-download
+        triggerDownload(lastCSV, lastName);
+      } catch (e) {
+        showError(e.message || 'Could not parse that file.');
+      }
+    }
+
+    // drag & drop
+    ['dragenter', 'dragover'].forEach(ev => {
+      drop.addEventListener(ev, e => {
+        e.preventDefault();
+        e.stopPropagation();
+        drop.classList.add('dragging');
+      });
+    });
+    ['dragleave', 'drop'].forEach(ev => {
+      drop.addEventListener(ev, e => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (ev === 'dragleave' && e.target !== drop) return;
+        drop.classList.remove('dragging');
+      });
+    });
+    drop.addEventListener('drop', e => {
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      handleFile(file);
+    });
+
+    // prevent the browser from opening the file if dropped outside the zone
+    ['dragover', 'drop'].forEach(ev => {
+      window.addEventListener(ev, e => { e.preventDefault(); });
+    });
+
+    fileInput.addEventListener('change', e => {
+      const file = e.target.files && e.target.files[0];
+      handleFile(file);
+      fileInput.value = '';
+    });
+
+    dlBtn.addEventListener('click', () => {
+      if (lastCSV) triggerDownload(lastCSV, lastName);
+    });
+
+    resetBtn.addEventListener('click', () => {
+      lastCSV = null;
+      lastName = null;
+      clearError();
+      resultEl.classList.remove('show');
+      removedDetails.hidden = true;
+      removedList.innerHTML = '';
+    });
+  </script>
+</body>
+</html>
